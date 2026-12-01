@@ -36,7 +36,11 @@ def main():
     external_hostname = gu.get_external_hostname()
     if external_hostname:
         csrf_result = gu.set_grafana_csrf_trusted_origin(external_hostname)
-        logging.info(csrf_result)
+        # Disabled: logging the whole result writes sensitive details to the log
+        # file (the portal's external hostname, Grafana env/compose file paths,
+        # and raw sudo/docker stderr). The success/fail message is still
+        # returned to the caller in ret_val['msg'] below.
+        # logging.info(csrf_result)
         ret_val['msg'] += csrf_result['msg'] + '\n'
         if csrf_result['success'] and not gu.wait_for_grafana_ready():
             logging.warning("Grafana did not become ready after CSRF-origin container recreate within timeout.")
