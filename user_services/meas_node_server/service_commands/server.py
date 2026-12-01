@@ -14,6 +14,7 @@ import argparse
 import getpass
 import hmac
 import json
+import logging
 import os
 import socket
 import subprocess
@@ -68,8 +69,11 @@ def create_app(auth_token: str):
                 capture_output=True, text=True, timeout=5,
             )
             ifaces = json.loads(r.stdout) if r.returncode == 0 else []
-        except Exception as e:
-            ifaces = {"error": str(e)}
+        except Exception:
+            # Details go to the journal (journalctl -u meas-node-server), not
+            # to the HTTP response.
+            logging.exception("/ip: 'ip -j addr show' failed")
+            ifaces = {"error": "could not read interfaces"}
         return {"hostname": socket.gethostname(), "interfaces": ifaces}
 
     @app.get("/slice")
@@ -82,8 +86,9 @@ def create_app(auth_token: str):
         try:
             with open(_SLICE_INFO) as f:
                 return json.load(f)
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=str(e))
+        except Exception:
+            logging.exception("/slice: could not read %s", _SLICE_INFO)
+            raise HTTPException(status_code=500, detail="could not read slice info")
 
     @app.get("/metadata")
     def metadata(_: None = Depends(_authorize)):
