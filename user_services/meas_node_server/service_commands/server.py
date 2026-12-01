@@ -111,9 +111,11 @@ def create_app(auth_token: str):
 def main():
     parser = argparse.ArgumentParser(description="Run the MeasurementFramework meas-node status/health server")
     parser.add_argument("--port", type=int, default=5000)
-    parser.add_argument("--token", default=os.environ.get("MFLIB_API_TOKEN"))
     args = parser.parse_args()
-    if not args.token:
+    # Environment only, never a command-line flag, so the token can't show up
+    # in `ps` or `systemctl status`. The systemd unit sets it from its env file.
+    token = os.environ.get("MFLIB_API_TOKEN")
+    if not token:
         sys.exit("[meas_node_server] no token: set MFLIB_API_TOKEN (create.py does this). Refusing to start.")
 
     import uvicorn
@@ -128,7 +130,7 @@ def main():
     sock.listen(10)
 
     print(f"[meas_node_server] listening on [::]:{args.port} (IPv6 / FABNetv6 only)")
-    config = uvicorn.Config(create_app(auth_token=args.token))
+    config = uvicorn.Config(create_app(auth_token=token))
     server = uvicorn.Server(config)
     server.run(sockets=[sock])
 
