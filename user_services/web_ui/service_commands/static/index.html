@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MF Control Panel</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #1c2430; --muted: #5d6b7c; --border: #d9dee5;
+    --accent: #2f6fde; --accent-text: #ffffff; --ok: #1f8a4c; --warn: #b26b00; --bad: #c2362f; --chip: #eef1f5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12161c; --panel: #1b2129; --text: #e4e8ee; --muted: #9aa6b4; --border: #2c3540;
+      --accent: #5b8ff0; --accent-text: #0d1117; --ok: #4cc27f; --warn: #e0a33a; --bad: #f06b63; --chip: #252d37;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+           padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  header h1 { font-size: 18px; margin: 0; }
+  header .who { color: var(--muted); font-size: 14px; display: flex; gap: 10px; align-items: center; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; display: grid; gap: 20px; }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  section h2 { font-size: 16px; margin: 0 0 12px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .card { border: 1px solid var(--border); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .card h3 { margin: 0; font-size: 15px; }
+  .card p { margin: 0; color: var(--muted); font-size: 13px; }
+  .state { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--chip); }
+  .state.running, .state.created, .state.done { color: var(--ok); }
+  .state.stopped, .state.failed { color: var(--bad); }
+  .state.partly, .state.unknown { color: var(--warn); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, .btn { font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border);
+                 background: var(--panel); color: var(--text); cursor: pointer; text-decoration: none; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  input, select { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
+                  background: var(--bg); color: var(--text); min-width: 0; }
+  form.fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: end; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  .msg { font-size: 13px; color: var(--muted); white-space: pre-wrap; }
+  .error { color: var(--bad); }
+  .hidden { display: none !important; }
+  #login { max-width: 360px; margin: 40px auto; }
+  #login form { display: grid; gap: 12px; }
+  .note { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>MeasurementFramework</h1>
+  <div class="who"><span id="who"></span><button id="logout" class="hidden">Log out</button></div>
+</header>
+
+<main>
+  <section id="login" class="hidden">
+    <h2>Log in</h2>
+    <p class="note">Use your Grafana account for this meas node.</p>
+    <form id="login-form">
+      <label>Username <input name="username" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">Log in</button>
+      <div id="login-msg" class="msg error"></div>
+    </form>
+  </section>
+
+  <div id="app" class="hidden" style="display:grid;gap:20px">
+    <section>
+      <h2>Dashboards</h2>
+      <div class="row">
+        <a class="btn" href="/grafana/" target="_blank" rel="noopener">Grafana</a>
+        <a class="btn" href="/grafana/d/mflib-route-flow" target="_blank" rel="noopener">Route flow</a>
+        <a class="btn" href="/grafana/d/mflib-switch-ports" target="_blank" rel="noopener">Switch ports</a>
+        <a class="btn" href="/grafana/dashboards" target="_blank" rel="noopener">All dashboards</a>
+      </div>
+    </section>
+
+    <section>
+      <div class="row" style="justify-content:space-between"><h2>Services</h2><button id="refresh-services">Refresh</button></div>
+      <p id="viewer-note" class="note hidden">You can view status. Starting, stopping and changing services needs a Grafana server admin.</p>
+      <div id="services" class="grid"></div>
+    </section>
+
+    <section id="prom-section">
+      <h2>Prometheus settings</h2>
+      <p class="note">Applying re-runs the Prometheus install playbook, which takes a few minutes. Collected data is kept.</p>
+      <form id="prom-form" class="fields">
+        <label>Scrape interval <input name="scrape_interval" placeholder="30s"></label>
+        <label>Rule evaluation interval <input name="evaluation_interval" placeholder="30s"></label>
+        <label>Data retention <input name="retention_time" placeholder="15d"></label>
+        <button class="primary admin-only" type="submit">Apply</button>
+      </form>
+      <div id="prom-msg" class="msg"></div>
+    </section>
+
+    <section id="iperf-section">
+      <div class="row" style="justify-content:space-between"><h2>iperf3 tests</h2><button id="iperf-refresh">Refresh results</button></div>
+      <p class="note">Traffic also shows live on the Route flow dashboard.</p>
+      <form id="iperf-form" class="fields">
+        <label>Client (sends) <select name="client"></select></label>
+        <label>Server (receives) <select name="server"></select></label>
+        <label>Protocol <select name="protocol"><option>tcp</option><option>udp</option></select></label>
+        <label>Duration (s) <input name="duration" type="number" min="1" max="600" value="10"></label>
+        <label>Parallel streams <input name="parallel" type="number" min="1" max="16" value="1"></label>
+        <label>Bandwidth (e.g. 100M) <input name="bandwidth" placeholder="unlimited"></label>
+        <label style="flex-direction:row;align-items:center;gap:6px"><input name="reverse" type="checkbox"> Reverse (server sends)</label>
+        <button class="primary admin-only" type="submit">Start</button>
+      </form>
+      <div id="iperf-msg" class="msg"></div>
+      <div class="scroll"><table>
+        <thead><tr><th>Run</th><th>Client → server</th><th>Settings</th><th>State</th><th>Result</th><th></th></tr></thead>
+        <tbody id="iperf-runs"></tbody>
+      </table></div>
+    </section>
+
+    <section>
+      <h2>Recent actions</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Time (UTC)</th><th>User</th><th>Action</th><th>Detail</th></tr></thead>
+        <tbody id="audit"></tbody>
+      </table></div>
+    </section>
+  </div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

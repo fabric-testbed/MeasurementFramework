@@ -1,0 +1,39 @@
+---
+# Starts one iperf3 test. Run by start.py with --extra-vars @files/iperf_start_vars.json:
+#   iperf_run_id, iperf_server, iperf_client, iperf_port, iperf_output,
+#   iperf_client_argv (list, already validated by iperf_utilities.py)
+# Commands use argv lists, so nothing here goes through a shell.
+
+- name: Install iperf3
+  hosts: "{{ iperf_server }}:{{ iperf_client }}"
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Make sure iperf3 is installed
+      ansible.builtin.package:
+        name: iperf3
+        state: present
+
+- name: Start the iperf3 server
+  hosts: "{{ iperf_server }}"
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Run iperf3 -s for one test as a transient systemd unit
+      ansible.builtin.command:
+        argv: ["systemd-run", "--unit=mf-iperf-{{ iperf_run_id }}-server", "--collect",
+               "iperf3", "-s", "-1", "-p", "{{ iperf_port }}"]
+
+    - name: Wait for it to listen
+      ansible.builtin.wait_for:
+        port: "{{ iperf_port | int }}"
+        timeout: 15
+
+- name: Start the iperf3 client
+  hosts: "{{ iperf_client }}"
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Run iperf3 -c as a transient systemd unit, JSON report to iperf_output
+      ansible.builtin.command:
+        argv: "{{ ['systemd-run', '--unit=mf-iperf-' ~ iperf_run_id ~ '-client', '--collect', '-p', 'StandardOutput=file:' ~ iperf_output] + iperf_client_argv }}"

@@ -97,6 +97,8 @@ services:
       - "{{ base_install_dir }}/nginx/config/ssl_snippet.conf:/etc/nginx/ssl_snippet.conf:ro"
 
       - "{{ base_install_dir }}/nginx/conf.d:/etc/nginx/conf.d:ro"
+      # MF web_ui unix socket (proxied at /mf/)
+      - "{{ web_ui_socket_dir }}:/var/run/mf_web_ui"
 
       # Certs
       - "{{ nginx_interm_cert }}:/etc/nginx/root_CA_cert_plus_intermediates_file:ro"

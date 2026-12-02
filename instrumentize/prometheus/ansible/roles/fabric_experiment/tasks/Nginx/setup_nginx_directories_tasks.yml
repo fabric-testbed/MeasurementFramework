@@ -21,5 +21,16 @@
         group: "{{ prom_group_name }}"
         mode: 0644
 
+    # The MF web_ui service listens on a unix socket in here; nginx proxies
+    # /mf/ to it (see grafana_with_ssl_only.conf.j2). Created here so the
+    # nginx container's bind mount exists even before web_ui is created.
+    - name: Create web_ui socket directory
+      file:
+        path: "{{ web_ui_socket_dir }}"
+        state: directory
+        owner: "{{ web_ui_socket_owner }}"
+        group: "{{ web_ui_socket_owner }}"
+        mode: "0755"
+
 
   become: yes

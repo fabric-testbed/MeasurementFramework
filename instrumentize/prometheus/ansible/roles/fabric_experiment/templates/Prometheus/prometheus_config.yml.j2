@@ -1,6 +1,7 @@
 global:
-  scrape_interval:     30s # Set the scrape interval to every ? seconds. Default is every 1 minute.
-  evaluation_interval: 30s # Evaluate rules every ? seconds. The default is every 1 minute.
+  # Set from install_vars.json by prometheus update.py (MF web_ui settings form).
+  scrape_interval:     {{ prometheus_scrape_interval | default("30s") }}
+  evaluation_interval: {{ prometheus_evaluation_interval | default("30s") }}
   # scrape_timeout is set to the global default (10s).
 
   # Attach these labels to any time series or alerts when communicating with

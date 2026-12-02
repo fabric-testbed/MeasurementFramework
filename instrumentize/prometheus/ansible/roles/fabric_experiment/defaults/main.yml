@@ -88,6 +88,12 @@ nginx_template_dir: templates/Nginx
 nginx_cert: "{{ host_cert }}"
 nginx_key: "{{ host_key }}"
 nginx_interm_cert: "{{ host_interm_cert }}"
+# Unix socket directory shared with the MF web_ui service (user_services/web_ui).
+# nginx proxies https://<host>/mf/ to web_ui.sock in here. Must match
+# web_ui_utilities.SOCKET_DIR. Owned by mfuser, which runs web_ui.
+web_ui_socket_dir: "{{ base_install_dir }}/web_ui_run"
+web_ui_socket_owner: mfuser
+
 nginx_ip_ports:
   # Note Each port will correspond to a confd file set above.
   #- 80:80         # Redirected to 443

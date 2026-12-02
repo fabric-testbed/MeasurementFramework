@@ -1,0 +1,37 @@
+---
+# Collects iperf3 test states and reports. Run by iperf_utilities.poll() (info.py)
+# with --extra-vars @files/iperf_status_vars.json:
+#   iperf_clients (list), iperf_runs_by_client ({client: [run_id, ...]}),
+#   iperf_results_dir (a directory on the meas node)
+# Writes <results_dir>/<run_id>.json (the client's iperf3 -J report) and
+# <results_dir>/<client>.states.json ({run_id: systemctl is-active output}).
+
+- name: Collect iperf3 results
+  hosts: "{{ iperf_clients | join(':') }}"
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Client unit state
+      ansible.builtin.command:
+        argv: ["systemctl", "is-active", "mf-iperf-{{ item }}-client"]
+      loop: "{{ iperf_runs_by_client[inventory_hostname] }}"
+      register: unit_state
+      changed_when: false
+      failed_when: false
+
+    - name: Fetch finished reports
+      ansible.builtin.fetch:
+        src: "/var/tmp/mf-iperf-{{ item.item }}.json"
+        dest: "{{ iperf_results_dir }}/{{ item.item }}.json"
+        flat: true
+        fail_on_missing: false
+      loop: "{{ unit_state.results }}"
+      when: item.stdout != "active"
+
+    - name: Save unit states on the meas node
+      ansible.builtin.copy:
+        content: "{{ dict(unit_state.results | map(attribute='item') | zip(unit_state.results | map(attribute='stdout'))) | to_json }}"
+        dest: "{{ iperf_results_dir }}/{{ inventory_hostname }}.states.json"
+        mode: "0644"
+      delegate_to: localhost
+      become: false

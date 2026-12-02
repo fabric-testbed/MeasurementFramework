@@ -1,0 +1,13 @@
+---
+# Stops iperf3 test units. Run by stop.py with --extra-vars @files/iperf_stop_vars.json:
+#   iperf_hosts (list of node names), iperf_units (list of unit names)
+
+- name: Stop iperf3 tests
+  hosts: "{{ iperf_hosts | join(':') }}"
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Stop the units (missing units are fine)
+      ansible.builtin.command:
+        argv: "{{ ['systemctl', 'stop'] + iperf_units }}"
+      failed_when: false

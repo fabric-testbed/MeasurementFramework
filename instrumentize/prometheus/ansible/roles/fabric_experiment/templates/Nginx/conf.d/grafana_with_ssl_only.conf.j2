@@ -16,5 +16,19 @@ server {
                 proxy_set_header Host $http_host;
                 proxy_pass http://grafana:3000/;
         }
+
+        # MF web_ui (user_services/web_ui): landing page and service controls.
+        # web_ui listens on a unix socket in the bind-mounted web_ui_socket_dir,
+        # so it has no TCP port of its own. 502 here until web_ui is created.
+        location = /mf {
+                return 301 /mf/;
+        }
+        location /mf/ {
+                proxy_set_header Host $http_host;
+                proxy_set_header X-Forwarded-Proto https;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_read_timeout 120s;
+                proxy_pass http://unix:/var/run/mf_web_ui/web_ui.sock:/;
+        }
 }
 
